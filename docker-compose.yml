@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: scholaralert-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-scholaralert}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scholaralert_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-scholaralert_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - scholaralert_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-scholaralert} -d ${POSTGRES_DB:-scholaralert_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: scholaralert-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-scholaralert}:${POSTGRES_PASSWORD:-scholaralert_dev_pw}@postgres:5432/${POSTGRES_DB:-scholaralert_db}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: scholaralert-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-scholaralert}:${POSTGRES_PASSWORD:-scholaralert_dev_pw}@postgres:5432/${POSTGRES_DB:-scholaralert_db}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    command: python -m app.worker
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: scholaralert-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    profiles:
+      - dev-mail
+
+volumes:
+  scholaralert_pgdata:
