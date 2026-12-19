@@ -25,25 +25,30 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    api.get("/profile").then(({ data }) => {
-      setForm({
-        full_name: data.full_name || "",
-        state: data.state || "",
-        district: data.district || "",
-        education_level: data.education_level || "",
-        course: data.course || "",
-        branch: data.branch || "",
-        academic_year: data.academic_year || "",
-        college_university: data.college_university || "",
-        cgpa_or_percentage: data.cgpa_or_percentage ?? "",
-        score_type: data.score_type || "CGPA",
-        previous_academic_performance: data.previous_academic_performance || "",
-        annual_family_income: data.annual_family_income ?? "",
-        domicile_state: data.domicile_state || "",
-        category: data.category || "",
-        gender: data.gender || "",
+    api
+      .get("/profile")
+      .then(({ data }) => {
+        setForm({
+          full_name: data.full_name || "",
+          state: data.state || "",
+          district: data.district || "",
+          education_level: data.education_level || "",
+          course: data.course || "",
+          branch: data.branch || "",
+          academic_year: data.academic_year || "",
+          college_university: data.college_university || "",
+          cgpa_or_percentage: data.cgpa_or_percentage ?? "",
+          score_type: data.score_type || "CGPA",
+          previous_academic_performance: data.previous_academic_performance || "",
+          annual_family_income: data.annual_family_income ?? "",
+          domicile_state: data.domicile_state || "",
+          category: data.category || "",
+          gender: data.gender || "",
+        });
+      })
+      .catch((error) => {
+        setErr(error.response?.data?.detail || "Could not load student profile.");
       });
-    });
   }, []);
 
   const handleSave = async (e) => {

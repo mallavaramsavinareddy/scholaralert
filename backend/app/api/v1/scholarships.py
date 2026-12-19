@@ -2,9 +2,10 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_student_user
 from app.db.models import (
     EmailNotification,
     Scholarship,
@@ -56,7 +57,7 @@ def _serialize_scholarship(sch: Scholarship, match: Optional[StudentScholarshipM
 
 
 @router.get("/dashboard/summary")
-def dashboard_summary(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def dashboard_summary(current_user: User = Depends(get_student_user), db: Session = Depends(get_db)):
     today = date.today()
     seven_days_ago = datetime.now(timezone.utc) - timedelta(days=7)
 
@@ -75,12 +76,13 @@ def dashboard_summary(current_user: User = Depends(get_current_user), db: Sessio
     potential_count = sum(1 for m in matches if m.status == "POTENTIALLY_ELIGIBLE")
     total_matching = eligible_count + potential_count
 
+    published_at = func.coalesce(Scholarship.last_verified_at, Scholarship.created_at)
     newly_discovered = (
         db.query(Scholarship)
         .filter(
             Scholarship.is_active.is_(True),
             Scholarship.verification_status.in_(VISIBLE_STATUSES),
-            Scholarship.created_at >= seven_days_ago,
+            published_at >= seven_days_ago,
         )
         .count()
     )
@@ -95,19 +97,31 @@ def dashboard_summary(current_user: User = Depends(get_current_user), db: Sessio
         .count()
     )
 
-    upcoming_deadlines = (
-        db.query(Scholarship)
+    upcoming_query = (
+        db.query(StudentScholarshipMatch)
+        .join(Scholarship, Scholarship.id == StudentScholarshipMatch.scholarship_id)
         .filter(
+            StudentScholarshipMatch.user_id == current_user.id,
+            StudentScholarshipMatch.status.in_(["ELIGIBLE", "POTENTIALLY_ELIGIBLE"]),
             Scholarship.is_active.is_(True),
             Scholarship.verification_status.in_(VISIBLE_STATUSES),
             Scholarship.application_deadline.isnot(None),
             Scholarship.application_deadline >= today,
             Scholarship.application_deadline <= today + timedelta(days=30),
         )
+    )
+    upcoming_deadlines_count = upcoming_query.count()
+    upcoming_matches = (
+        upcoming_query
         .order_by(Scholarship.application_deadline.asc())
         .limit(5)
         .all()
     )
+    upcoming_deadlines_payload = []
+    for m in upcoming_matches:
+        d_item = _serialize_scholarship(m.scholarship, m).model_dump()
+        d_item["days_remaining"] = (m.scholarship.application_deadline - today).days
+        upcoming_deadlines_payload.append(d_item)
 
     recent_changes = (
         db.query(ScholarshipChangeHistory)
@@ -133,9 +147,9 @@ def dashboard_summary(current_user: User = Depends(get_current_user), db: Sessio
         "potentially_eligible_count": potential_count,
         "newly_discovered": newly_discovered,
         "accepting_applications": accepting_now,
-        "upcoming_deadlines_count": len(upcoming_deadlines),
+        "upcoming_deadlines_count": upcoming_deadlines_count,
         "notified_count": notified_count,
-        "upcoming_deadlines": [_serialize_scholarship(s) for s in upcoming_deadlines],
+        "upcoming_deadlines": upcoming_deadlines_payload,
         "recent_changes": [
             {
                 "id": c.id,
@@ -155,7 +169,7 @@ def dashboard_summary(current_user: User = Depends(get_current_user), db: Sessio
 @router.get("/matched", response_model=list[ScholarshipPublic])
 def list_matched(
     status_filter: Optional[str] = Query(None, alias="status"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_student_user),
     db: Session = Depends(get_db),
 ):
     q = (
@@ -176,18 +190,19 @@ def list_matched(
 @router.get("/new", response_model=list[ScholarshipPublic])
 def list_new_opportunities(
     days: int = Query(14, ge=1, le=90),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_student_user),
     db: Session = Depends(get_db),
 ):
     since = datetime.now(timezone.utc) - timedelta(days=days)
+    published_at = func.coalesce(Scholarship.last_verified_at, Scholarship.created_at)
     items = (
         db.query(Scholarship)
         .filter(
             Scholarship.is_active.is_(True),
             Scholarship.verification_status.in_(VISIBLE_STATUSES),
-            Scholarship.created_at >= since,
+            published_at >= since,
         )
-        .order_by(Scholarship.created_at.desc())
+        .order_by(published_at.desc())
         .all()
     )
     matches = {
@@ -202,7 +217,7 @@ def list_new_opportunities(
 @router.get("", response_model=list[ScholarshipPublic])
 def list_scholarships(
     search: Optional[str] = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_student_user),
     db: Session = Depends(get_db),
 ):
     q = db.query(Scholarship).filter(
@@ -225,7 +240,7 @@ def list_scholarships(
 @router.get("/{scholarship_id}")
 def get_scholarship_detail(
     scholarship_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_student_user),
     db: Session = Depends(get_db),
 ):
     sch = db.query(Scholarship).filter(Scholarship.id == scholarship_id).first()

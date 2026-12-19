@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ExternalLink } from "lucide-react";
 import api from "../api/client";
 import Layout from "../components/Layout";
 import { EligibilityBadge, ProvenanceBadge } from "../components/Badges";
+import { safeExternalUrl } from "../utils/url";
 
 export default function Deadlines() {
   const [data, setData] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api.get("/deadlines").then((res) => setData(res.data));
+    api
+      .get("/deadlines")
+      .then((res) => setData(res.data))
+      .catch(() => setError("Could not load upcoming deadlines."));
   }, []);
 
   const Section = ({ title, items, accent }) => (
@@ -18,7 +24,9 @@ export default function Deadlines() {
         <div className="card p-5 text-sm text-slate-500">None in this window.</div>
       ) : (
         <div className="card divide-y divide-slate-100">
-          {items.map((s) => (
+          {items.map((s) => {
+            const portalUrl = safeExternalUrl(s.official_application_url || s.official_source_url);
+            return (
             <div key={s.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <Link to={`/scholarships/${s.id}`} className="font-medium text-slate-900 hover:text-brand-600">
@@ -27,6 +35,16 @@ export default function Deadlines() {
                 <div className="flex items-center gap-2 mt-1">
                   <EligibilityBadge status={s.match_status} />
                   <ProvenanceBadge status={s.verification_status} />
+                  {portalUrl && (
+                    <a
+                      href={portalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
+                    >
+                      Official Link <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                 </div>
               </div>
               <div className="text-right text-sm">
@@ -36,7 +54,8 @@ export default function Deadlines() {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -46,7 +65,9 @@ export default function Deadlines() {
     <Layout>
       <h1 className="text-2xl font-bold text-slate-900 mb-1">Deadline Tracker</h1>
       <p className="text-sm text-slate-500 mb-6">Stay ahead of closing scholarship windows with automated reminders.</p>
-      {!data ? (
+      {error ? (
+        <div className="text-sm text-rose-600">{error}</div>
+      ) : !data ? (
         <div className="text-sm text-slate-500">Loading deadlines...</div>
       ) : (
         <>

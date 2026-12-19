@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
+  Bot,
   CalendarClock,
   GraduationCap,
   LayoutDashboard,
@@ -28,6 +29,7 @@ export default function Layout({ children }) {
     { to: "/matched", label: "Matched Scholarships", icon: CheckCircle2 },
     { to: "/new-opportunities", label: "New Opportunities", icon: Sparkles },
     { to: "/deadlines", label: "Deadline Tracker", icon: CalendarClock },
+    { to: "/ai-assistant", label: "AI Assistant", icon: Bot },
     { to: "/notifications", label: "Notification History", icon: Bell },
     { to: "/settings", label: "Settings", icon: Settings },
   ];

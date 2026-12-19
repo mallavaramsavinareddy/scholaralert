@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime, timezone
 
+from email_validator import EmailNotValidError, validate_email
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -69,11 +70,19 @@ OFFICIAL_SOURCES = [
 
 
 def seed_initial_sources(db: Session) -> None:
-    """Seed the official source registry WITHOUT inventing fake live scholarships."""
+    """Seed the official source registry WITHOUT inventing fake live scholarships.
+    Also upgrades legacy bare NSP homepage URLs to the official All-Scholarships catalog URL.
+    """
     for src in OFFICIAL_SOURCES:
         existing = db.query(ScholarshipSource).filter(ScholarshipSource.name == src["name"]).first()
         if not existing:
             db.add(ScholarshipSource(**src))
+        elif (
+            src["adapter_type"] == "nsp"
+            and (existing.official_url or "").rstrip("/").lower() == "https://scholarships.gov.in"
+        ):
+            existing.official_url = src["official_url"]
+            logger.info("Upgraded NSP source official_url to %s", src["official_url"])
     db.commit()
 
 
@@ -83,6 +92,15 @@ def seed_admin_from_env(db: Session) -> None:
     password = settings.SEED_ADMIN_PASSWORD.strip()
     if not email or not password:
         return
+    try:
+        validate_email(email, check_deliverability=False)
+    except EmailNotValidError as exc:
+        logger.warning(
+            "SEED_ADMIN_EMAIL '%s' is rejected by API LoginRequest EmailStr validation (%s). "
+            "Use a standard domain (e.g., admin@scholaralert.com) to log in via /api/v1/auth/login.",
+            email,
+            exc,
+        )
 
     user = db.query(User).filter(User.email == email).first()
     if not user:

@@ -24,6 +24,11 @@ export default function ScholarshipDetail() {
   const { scholarship: s, change_history } = data;
   const applicationUrl = safeExternalUrl(s.official_application_url || s.official_source_url);
   const sourceUrl = safeExternalUrl(s.official_source_url);
+  const guidelinesUrl = safeExternalUrl(s.other_eligibility_conditions?.official_guidelines_pdf);
+  const faqUrl = safeExternalUrl(s.other_eligibility_conditions?.official_faq_pdf);
+  const epassGuidelineUrls = Array.isArray(s.other_eligibility_conditions?.official_guideline_pdfs)
+    ? s.other_eligibility_conditions.official_guideline_pdfs.map((u) => safeExternalUrl(u)).filter(Boolean)
+    : [];
   const iconFor = (status) => {
     if (status === "PASSED") return <CheckCircle2 className="h-4 w-4 text-emerald-600" />;
     if (status === "FAILED") return <XCircle className="h-4 w-4 text-rose-600" />;
@@ -72,6 +77,21 @@ export default function ScholarshipDetail() {
               View Official Source URL
             </a>
           )}
+          {guidelinesUrl && (
+            <a href={guidelinesUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+              Official Guidelines PDF <ExternalLink className="h-4 w-4" />
+            </a>
+          )}
+          {faqUrl && (
+            <a href={faqUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+              Official FAQ PDF <ExternalLink className="h-4 w-4" />
+            </a>
+          )}
+          {epassGuidelineUrls.map((pdfUrl, idx) => (
+            <a key={pdfUrl} href={pdfUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+              Guideline PDF {idx + 1} <ExternalLink className="h-4 w-4" />
+            </a>
+          ))}
           {!applicationUrl && !sourceUrl && (
             <span className="text-xs text-rose-600">No safe external URL available.</span>
           )}

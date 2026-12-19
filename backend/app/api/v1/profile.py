@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_student_user
 from app.core.crypto import decrypt_float, encrypt_float
 from app.db.models import StudentProfile, User
 from app.db.session import get_db
@@ -36,7 +36,7 @@ def _to_profile_public(p: StudentProfile) -> StudentProfilePublic:
 
 
 @router.get("", response_model=StudentProfilePublic)
-def get_my_profile(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_my_profile(current_user: User = Depends(get_student_user), db: Session = Depends(get_db)):
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student profile not found.")
@@ -46,7 +46,7 @@ def get_my_profile(current_user: User = Depends(get_current_user), db: Session =
 @router.put("", response_model=StudentProfilePublic)
 def update_my_profile(
     payload: StudentProfileUpdate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_student_user),
     db: Session = Depends(get_db),
 ):
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
@@ -63,6 +63,7 @@ def update_my_profile(
         setattr(profile, key, val)
 
     db.flush()
+    db.refresh(current_user, attribute_names=["profile"])
     # Re-run deterministic eligibility matching whenever student profile updates
     run_matching_for_student(db, current_user)
     db.commit()

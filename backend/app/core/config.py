@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     APP_NAME: str = "ScholarAlert"
     APP_ENV: str = "development"
     APP_DEBUG: bool = False
+    # Opt-in MVP mode (non-production ONLY) allowing profile/dashboard access without JWT login.
+    MVP_NO_AUTH_MODE: bool = False
+    MVP_STUDENT_EMAIL: str = "student@scholaralert.local"
     SECRET_KEY: str = DEV_DEFAULT_SECRET_KEY
     # Independent Fernet key (base64url-encoded 32 bytes) for encrypting sensitive DB fields.
     # NEVER derived from SECRET_KEY. Required in production.
@@ -63,6 +66,9 @@ class Settings(BaseSettings):
 
     MONITOR_INTERVAL_MINUTES: int = 30
     WORKER_ENABLED: bool = True
+    WORKER_RUN_ON_STARTUP: bool = True
+    WORKER_MISFIRE_GRACE_SECONDS: int = 3600
+    WORKER_MAX_CYCLE_SECONDS: int = 1200
     HTTP_USER_AGENT: str = "ScholarAlertBot/1.0 (respectful-public-monitor)"
     HTTP_TIMEOUT_SECONDS: int = 15
 
@@ -83,6 +89,13 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_USE_TLS: bool = False
 
+    # Google Gemini API (backend-only; NEVER expose to frontend)
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_SECONDS: int = 30
+    GEMINI_RATE_LIMIT_MAX_REQUESTS: int = 20
+    GEMINI_RATE_LIMIT_WINDOW_SECONDS: int = 60
+
     # Optional admin seed
     SEED_ADMIN_EMAIL: str = ""
     SEED_ADMIN_PASSWORD: str = ""
@@ -99,12 +112,29 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.BACKEND_CORS_ORIGINS.split(",") if o.strip()]
 
     @property
+    def _brevo_sender_is_valid(self) -> bool:
+        sender = self.BREVO_SENDER_EMAIL.strip().lower()
+        if not sender or "@" not in sender:
+            return False
+        if _looks_placeholder(sender):
+            return False
+        domain = sender.rsplit("@", 1)[-1]
+        if domain.endswith(".local") or domain.endswith(".example"):
+            return False
+        return True
+
+    @property
     def brevo_configured(self) -> bool:
-        return bool(self.BREVO_API_KEY.strip()) and bool(self.BREVO_SENDER_EMAIL.strip())
+        return bool(self.BREVO_API_KEY.strip()) and self._brevo_sender_is_valid
 
     @property
     def smtp_configured(self) -> bool:
         return bool(self.SMTP_HOST.strip())
+
+    @property
+    def gemini_configured(self) -> bool:
+        key = self.GEMINI_API_KEY.strip()
+        return bool(key) and not _looks_placeholder(key)
 
     def validate_security_settings(self) -> None:
         """
@@ -145,6 +175,9 @@ class Settings(BaseSettings):
 
             if enc_key and sk and enc_key == sk:
                 errors.append("FIELD_ENCRYPTION_KEY must be independent from SECRET_KEY.")
+
+            if self.MVP_NO_AUTH_MODE:
+                errors.append("MVP_NO_AUTH_MODE must be false when APP_ENV=production.")
 
         if errors:
             raise ValueError("Invalid ScholarAlert security configuration:\n- " + "\n- ".join(errors))

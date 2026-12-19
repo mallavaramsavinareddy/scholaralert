@@ -6,9 +6,14 @@ import ScholarshipCard from "../components/ScholarshipCard";
 export default function NewOpportunities() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api.get("/scholarships/new?days=30").then((res) => setItems(res.data)).finally(() => setLoading(false));
+    api
+      .get("/scholarships/new?days=30")
+      .then((res) => setItems(res.data))
+      .catch(() => setError("Could not load new opportunities."))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -17,6 +22,8 @@ export default function NewOpportunities() {
       <p className="text-sm text-slate-500 mb-6">Recently published or imported scholarships (last 30 days).</p>
       {loading ? (
         <div className="text-sm text-slate-500">Loading...</div>
+      ) : error ? (
+        <div className="text-sm text-rose-600">{error}</div>
       ) : items.length === 0 ? (
         <div className="card p-10 text-center text-sm text-slate-500">No newly discovered opportunities in the last 30 days.</div>
       ) : (

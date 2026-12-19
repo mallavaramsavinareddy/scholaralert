@@ -6,9 +6,14 @@ import { EmailStatusBadge } from "../components/Badges";
 export default function Notifications() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api.get("/notifications").then((res) => setItems(res.data)).finally(() => setLoading(false));
+    api
+      .get("/notifications")
+      .then((res) => setItems(res.data))
+      .catch(() => setError("Could not load notifications."))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -20,6 +25,8 @@ export default function Notifications() {
 
       {loading ? (
         <div className="text-sm text-slate-500">Loading notifications...</div>
+      ) : error ? (
+        <div className="text-sm text-rose-600">{error}</div>
       ) : items.length === 0 ? (
         <div className="card p-10 text-center text-sm text-slate-500">No notifications recorded yet.</div>
       ) : (

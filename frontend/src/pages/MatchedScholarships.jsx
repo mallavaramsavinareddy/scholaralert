@@ -7,11 +7,17 @@ export default function MatchedScholarships() {
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     setLoading(true);
+    setError("");
     const url = filter ? `/scholarships/matched?status=${filter}` : "/scholarships/matched";
-    api.get(url).then((res) => setItems(res.data)).finally(() => setLoading(false));
+    api
+      .get(url)
+      .then((res) => setItems(res.data))
+      .catch(() => setError("Could not load matched scholarships."))
+      .finally(() => setLoading(false));
   }, [filter]);
 
   return (
@@ -31,6 +37,8 @@ export default function MatchedScholarships() {
 
       {loading ? (
         <div className="text-sm text-slate-500">Loading matched scholarships...</div>
+      ) : error ? (
+        <div className="text-sm text-rose-600">{error}</div>
       ) : items.length === 0 ? (
         <div className="card p-10 text-center text-sm text-slate-500">
           No matched scholarships found for this filter. Update your profile or wait for verified opportunities.

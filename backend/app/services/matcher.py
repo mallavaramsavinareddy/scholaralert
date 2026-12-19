@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.crypto import decrypt_float
 from app.db.models import (
+    AdminUser,
     Scholarship,
     ScholarshipEligibilityRule,
     StudentProfile,
@@ -15,6 +16,10 @@ from app.db.models import (
 
 def _normalize_str(val: Optional[str]) -> str:
     return (val or "").strip().lower()
+
+
+def _normalize_course(val: Optional[str]) -> str:
+    return "".join(ch for ch in _normalize_str(val) if ch.isalnum())
 
 
 def sync_rules_from_scholarship(db: Session, scholarship: Scholarship, verified: bool = False) -> None:
@@ -204,6 +209,8 @@ def evaluate_rule(rule: ScholarshipEligibilityRule, profile: StudentProfile, inc
         student_val = _normalize_str(profile.gender)
     elif field == "education_level":
         student_val = _normalize_str(profile.education_level)
+    elif field == "college_university":
+        student_val = _normalize_str(profile.college_university)
     else:
         details = profile.other_eligibility_details or {}
         raw = details.get(field)
@@ -222,10 +229,16 @@ def evaluate_rule(rule: ScholarshipEligibilityRule, profile: StudentProfile, inc
         allowed = [_normalize_str(str(x)) for x in (expected if isinstance(expected, list) else [expected])]
         if "all" in allowed or "any" in allowed:
             passed = True
+        elif field == "course":
+            student_course_key = _normalize_course(student_val)
+            passed = any(_normalize_course(a) == student_course_key for a in allowed)
         else:
             passed = student_val in allowed
     elif op == "EQ":
-        passed = student_val == _normalize_str(str(expected))
+        if field == "course":
+            passed = _normalize_course(student_val) == _normalize_course(str(expected))
+        else:
+            passed = student_val == _normalize_str(str(expected))
     elif op == "CONTAINS":
         passed = _normalize_str(str(expected)) in student_val
     else:
@@ -302,7 +315,8 @@ def run_matching_for_scholarship(db: Session, scholarship: Scholarship) -> list[
     users = (
         db.query(User)
         .join(StudentProfile, StudentProfile.user_id == User.id)
-        .filter(User.is_active.is_(True))
+        .outerjoin(AdminUser, AdminUser.user_id == User.id)
+        .filter(User.is_active.is_(True), AdminUser.id.is_(None))
         .all()
     )
 

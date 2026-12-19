@@ -12,6 +12,7 @@ import MatchedScholarships from "./pages/MatchedScholarships";
 import NewOpportunities from "./pages/NewOpportunities";
 import ScholarshipDetail from "./pages/ScholarshipDetail";
 import Deadlines from "./pages/Deadlines";
+import AIAssistant from "./pages/AIAssistant";
 import Notifications from "./pages/Notifications";
 import Settings from "./pages/Settings";
 import AdminDashboard from "./pages/AdminDashboard";
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="/new-opportunities" element={<ProtectedRoute><NewOpportunities /></ProtectedRoute>} />
           <Route path="/scholarships/:id" element={<ProtectedRoute><ScholarshipDetail /></ProtectedRoute>} />
           <Route path="/deadlines" element={<ProtectedRoute><Deadlines /></ProtectedRoute>} />
+          <Route path="/ai-assistant" element={<ProtectedRoute><AIAssistant /></ProtectedRoute>} />
           <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute adminOnly><AdminDashboard /></ProtectedRoute>} />

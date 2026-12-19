@@ -1,0 +1,87 @@
+databases:
+  - name: scholaralert-db
+    plan: free
+    databaseName: scholaralert_db
+    user: scholaralert
+
+services:
+  - type: web
+    name: scholaralert-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health
+    startCommand: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: scholaralert-db
+          property: connectionString
+      - key: SECRET_KEY
+        sync: false
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: BACKEND_CORS_ORIGINS
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: ScholarAlert
+      - key: MONITOR_INTERVAL_MINUTES
+        value: "30"
+      - key: WORKER_ENABLED
+        value: "false"
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: DATA_GOV_IN_API_KEY
+        sync: false
+      - key: DATA_GOV_IN_SCHOLARSHIP_RESOURCE_ID
+        sync: false
+
+  - type: worker
+    name: scholaralert-worker
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    startCommand: python -m app.worker
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: scholaralert-db
+          property: connectionString
+      - key: SECRET_KEY
+        sync: false
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: ScholarAlert
+      - key: MONITOR_INTERVAL_MINUTES
+        value: "30"
+      - key: WORKER_ENABLED
+        value: "true"
+      - key: WORKER_RUN_ON_STARTUP
+        value: "true"
+      - key: WORKER_MISFIRE_GRACE_SECONDS
+        value: "3600"
+      - key: WORKER_MAX_CYCLE_SECONDS
+        value: "1200"
+      - key: DATA_GOV_IN_API_KEY
+        sync: false
+      - key: DATA_GOV_IN_SCHOLARSHIP_RESOURCE_ID
+        sync: false

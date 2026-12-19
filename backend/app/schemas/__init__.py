@@ -320,4 +320,16 @@ class AdminScholarshipUpdate(BaseModel):
 
 class AdminApproveRequest(BaseModel):
     decision: str = Field(..., pattern="^(APPROVE|REJECT)$")
-    verification_status: Optional[str] = None
+    verification_status: Optional[str] = Field(
+        None,
+        pattern="^(VERIFIED_IMPORT|LIVE_OFFICIAL|TEST_FIXTURE)$",
+    )
+
+
+class AdminBulkReviewRequest(BaseModel):
+    scholarship_ids: List[str] = Field(..., min_length=1, max_length=100)
+    decision: str = Field(..., pattern="^(APPROVE|REJECT)$")
+    verification_status: Optional[str] = Field(
+        None,
+        pattern="^(VERIFIED_IMPORT|LIVE_OFFICIAL|TEST_FIXTURE)$",
+    )

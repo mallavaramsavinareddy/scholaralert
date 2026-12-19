@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_student_user
 from app.db.models import EmailNotification, User
 from app.db.session import get_db
 from app.schemas import NotificationPublic
@@ -10,7 +10,7 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
 @router.get("", response_model=list[NotificationPublic])
-def list_my_notifications(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_my_notifications(current_user: User = Depends(get_student_user), db: Session = Depends(get_db)):
     rows = (
         db.query(EmailNotification)
         .filter(EmailNotification.user_id == current_user.id)

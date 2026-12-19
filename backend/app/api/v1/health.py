@@ -22,4 +22,7 @@ def health_check(db: Session = Depends(get_db)):
         "env": settings.APP_ENV,
         "database_connected": db_ok,
         "email_mode": "BREVO" if settings.brevo_configured else ("SMTP" if settings.smtp_configured else "DRY_RUN"),
+        "gemini_configured": settings.gemini_configured,
+        "gemini_model": settings.GEMINI_MODEL if settings.gemini_configured else None,
+        "mvp_no_auth_mode": settings.MVP_NO_AUTH_MODE and not settings.is_production,
     }

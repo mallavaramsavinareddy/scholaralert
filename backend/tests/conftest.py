@@ -17,6 +17,7 @@ from cryptography.fernet import Fernet
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["BREVO_API_KEY"] = ""
 os.environ["SMTP_HOST"] = ""
+os.environ["GEMINI_API_KEY"] = ""
 os.environ["SECRET_KEY"] = "test-secret-key-for-pytest-only-64-bytes-long-0123456789abcdef"
 os.environ["FIELD_ENCRYPTION_KEY"] = Fernet.generate_key().decode("utf-8")
 
